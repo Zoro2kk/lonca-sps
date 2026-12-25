@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LONCA MALZEME - Envanter Takip Paneli</title>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background: radial-gradient(circle at top right, #162238 0%, #0a0f1c 55%, #070b14 100%);
+      min-height: 100vh;
+    }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-anim { animation: slideIn 0.22s ease-out forwards; }
+    /* Number input oklarını temizle */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type=number] { -moz-appearance: textfield; }
+  </style>
+</head>
+<body class="text-slate-100 antialiased selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- Toast Bildirim Alanı -->
+  <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Ana Konteyner -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- Üst Başlık & Aksiyon Butonları -->
+    <header class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-5 mb-7">
+      <div class="flex items-center gap-4">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
+          <i data-lucide="boxes" class="w-6 h-6 text-white"></i>
+        </div>
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white flex items-center gap-2.5 flex-wrap">
+            LONCA MALZEME
+            <span class="text-xs font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 flex items-center gap-1.5">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              Canlı Düzenleme
+            </span>
+          </h1>
+          <p class="text-sm text-slate-400 mt-1">
+            Excel gerekmeden doğrudan siteden düzenle. Tüm değişiklikler <span class="text-slate-200 font-medium">localStorage</span> içinde otomatik kaydedilir.
+          </p>
+        </div>
+      </div>
+
+      <!-- Aksiyon Grubu -->
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button id="btn-add-item" type="button"
+          class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-[0.98] text-slate-950 font-semibold text-sm transition-all shadow-lg shadow-sky-500/20 cursor-pointer">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Yeni Malzeme</span>
+        </button>
+
+        <button id="btn-export-json" type="button"
+          class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-medium text-sm transition-all cursor-pointer">
+          <i data-lucide="braces" class="w-4 h-4 text-amber-400"></i>
+          <span>JSON İndir</span>
+        </button>
+
+        <button id="btn-export-csv" type="button"
+          class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-medium text-sm transition-all cursor-pointer">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-400"></i>
+          <span>CSV İndir</span>
+        </button>
+
+        <button id="btn-open-github" type="button"
+          class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white font-semibold text-sm transition-all shadow-lg shadow-indigo-600/20 cursor-pointer">
+          <i data-lucide="github" class="w-4 h-4"></i>
+          <span>GitHub'a Yükle / Ayarlar</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Özet Kartları -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-4 flex items-center justify-between">
+        <div>
+          <p class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Malzeme Çeşidi</p>
+          <p id="stat-types" class="text-2xl font-bold text-white mt-1">0</p>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400">
+          <i data-lucide="layers" class="w-5 h-5"></i>
+        </div>
+      </div>
+
+      <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-4 flex items-center justify-between">
+        <div>
+          <p class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Toplam Adet</p>
+          <p id="stat-total-qty" class="text-2xl font-bold text-emerald-400 mt-1">0</p>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+          <i data-lucide="package-check" class="w-5 h-5"></i>
+        </div>
+      </div>
+
+      <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-4 flex items-center justify-between min-w-0">
+        <div class="min-w-0 pr-2">
+          <p class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Kategoriler</p>
+          <p id="stat-categories" class="text-2xl font-bold text-indigo-400 mt-1">0</p>
+          <p id="stat-category-list" class="text-[11px] text-slate-500 truncate">-</p>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 shrink-0">
+          <i data-lucide="tags" class="w-5 h-5"></i>
+        </div>
+      </div>
+
+      <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-4 flex items-center justify-between">
+        <div>
+          <p class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Son Kayıt</p>
+          <p id="stat-updated-at" class="text-sm font-bold text-slate-100 mt-1.5">-</p>
+          <p class="text-[11px] text-emerald-400/90 mt-0.5 flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
+            Otomatik Kayıt Aktif
+          </p>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300">
+          <i data-lucide="save" class="w-5 h-5"></i>
+        </div>
+      </div>
+    </section>
+
+    <!-- Arama, Filtre ve Sıfırlama -->
+    <section class="rounded-2xl bg-slate-900/80 border border-slate-800 p-4 mb-5 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+      <div class="flex flex-col sm:flex-row gap-3 flex-1">
+        <div class="relative flex-1 max-w-md">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input id="search-input" type="text" placeholder="Malzeme adı, kategori veya notlarda ara..."
+            class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-950/70 border border-slate-700/80 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 outline-none text-sm text-slate-100 placeholder-slate-500 transition-all" />
+        </div>
+
+        <div class="relative sm:w-56">
+          <i data-lucide="filter" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <select id="category-filter"
+            class="w-full pl-10 pr-8 py-2.5 rounded-xl bg-slate-950/70 border border-slate-700/80 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 outline-none text-sm text-slate-100 appearance-none cursor-pointer transition-all">
+            <option value="ALL">Tüm Kategoriler</option>
+          </select>
+          <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+        </div>
+      </div>
+
+      <button id="btn-reset-default" type="button"
+        class="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-950/60 hover:bg-rose-500/10 border border-slate-700/80 hover:border-rose-500/40 text-slate-300 hover:text-rose-300 text-xs font-semibold transition-all cursor-pointer">
+        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+        <span>Varsayılana Sıfırla</span>
+      </button>
+    </section>
+
+    <!-- Düzenlenebilir Envanter Tablosu -->
+    <section class="rounded-2xl bg-slate-900/80 border border-slate-800 shadow-xl shadow-black/25 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse min-w-[840px]">
+          <thead>
+            <tr class="bg-slate-950/75 border-b border-slate-800 text-xs font-semibold uppercase tracking-wider text-slate-400">
+              <th class="py-4 px-4 w-16 text-center">#</th>
+              <th class="py-4 px-4 min-w-[200px]">Malzeme Adı</th>
+              <th class="py-4 px-4 w-48">Kategori</th>
+              <th class="py-4 px-4 w-44 text-center">Adet</th>
+              <th class="py-4 px-4 min-w-[220px]">Durum / Notlar</th>
+              <th class="py-4 px-4 w-20 text-center">Sil</th>
+            </tr>
+          </thead>
+          <tbody id="inventory-tbody" class="divide-y divide-slate-800/70 text-sm">
+            <!-- JS ile doldurulacak -->
+          </tbody>
+          <tfoot>
+            <tr class="bg-slate-950/65 border-t border-slate-800">
+              <td colspan="3" class="py-4 px-4 text-right text-xs font-bold uppercase tracking-wider text-slate-400">
+                TOPLAM MALZEME SAYISI:
+              </td>
+              <td class="py-4 px-4 text-center">
+                <span id="table-footer-total" class="inline-flex items-center justify-center min-w-[3.5rem] px-3.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold text-base">
+                  0
+                </span>
+              </td>
+              <td colspan="2" class="py-4 px-4 text-xs text-slate-500">
+                Satır içi değişiklikler anında kaydedilir.
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <div id="empty-state" class="hidden py-14 px-6 text-center">
+        <div class="w-14 h-14 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center mx-auto text-slate-500 mb-3">
+          <i data-lucide="inbox" class="w-7 h-7"></i>
+        </div>
+        <p class="text-slate-300 font-semibold">Kayıt bulunamadı</p>
+        <p class="text-slate-500 text-sm mt-1">Filtreyi temizle veya "Yeni Malzeme" ile satır ekle.</p>
+      </div>
+    </section>
+
+    <footer class="mt-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 px-1">
+      <p>LONCA MALZEME &bull; Tek Dosya GitHub Pages Envanter Paneli</p>
+      <p>Veriler tarayıcıda (localStorage) tutulur &bull; JSON / CSV yedeklenebilir</p>
+    </footer>
+  </div>
+
+  <!-- Yeni Malzeme Modalı -->
+  <div id="add-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800">
+        <h3 class="font-bold text-white flex items-center gap-2">
+          <i data-lucide="plus-circle" class="w-4 h-4 text-sky-400"></i>
+          Yeni Malzeme Ekle
+        </h3>
+        <button type="button" id="close-add-modal" class="text-slate-400 hover:text-white cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="add-item-form" class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1.5">Malzeme Adı *</label>
+          <input id="new-name" type="text" required placeholder="Örn: Yedek Batarya"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-sky-500 outline-none text-sm text-white" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1.5">Kategori</label>
+            <input id="new-category" type="text" list="category-suggestions" placeholder="Genel"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-sky-500 outline-none text-sm text-white" />
+            <datalist id="category-suggestions">
+              <option value="Çekim Ekipmanı"></option>
+              <option value="Güç / Şarj"></option>
+              <option value="Depolama"></option>
+              <option value="Aksesuar / Stand"></option>
+              <option value="Genel"></option>
+            </datalist>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1.5">Adet</label>
+            <input id="new-qty" type="number" min="0" value="0"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-sky-500 outline-none text-sm text-white" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1.5">Durum / Notlar</label>
+          <input id="new-note" type="text" placeholder="Örn: Sağlam, lonca kasasında"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-sky-500 outline-none text-sm text-white" />
+        </div>
+        <div class="flex justify-end gap-2.5 pt-2">
+          <button type="button" id="cancel-add-modal" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium cursor-pointer">
+            İptal
+          </button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-sm font-semibold cursor-pointer">
+            Ekle
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- GitHub'a Yükle / Ayarlar Modalı -->
+  <div id="github-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="w-full max-w-2xl rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800 shrink-0">
+        <h3 class="font-bold text-white flex items-center gap-2">
+          <i data-lucide="github" class="w-5 h-5 text-indigo-400"></i>
+          GitHub Pages Yayınlama &amp; API Ayarları
+        </h3>
+        <button type="button" id="close-github-modal" class="text-slate-400 hover:text-white cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-5 text-sm">
+        <!-- Manuel Rehber -->
+        <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-2">
+          <p class="font-semibold text-sky-300 flex items-center gap-1.5">
+            <i data-lucide="book-open" class="w-4 h-4"></i>
+            Manuel GitHub Pages Rehberi (En Kolay)
+          </p>
+          <ol class="list-decimal list-inside text-xs text-slate-300 space-y-1.5 leading-relaxed">
+            <li>GitHub'da yeni bir repo aç (örneğin <code class="text-sky-300">lonca-malzeme</code>).</li>
+            <li>Bu dosyayı <code class="text-sky-300">index.html</code> adıyla indirip <strong>Add file &gt; Upload files</strong> ile repoya yükle.</li>
+            <li>Repo sayfasında <strong>Settings &gt; Pages</strong> menüsüne gir, Branch olarak <code class="text-sky-300">main</code> ve <code class="text-sky-300">/ (root)</code> seçip <strong>Save</strong>'e bas.</li>
+            <li>Birkaç dakika içinde <code class="text-emerald-300">https://kullaniciadin.github.io/lonca-malzeme/</code> adresinde yayında olur.</li>
+          </ol>
+        </div>
+
+        <!-- Opsiyonel GitHub Contents API Push -->
+        <form id="github-api-form" class="space-y-3">
+          <p class="font-semibold text-white flex items-center gap-1.5">
+            <i data-lucide="upload-cloud" class="w-4 h-4 text-indigo-400"></i>
+            Opsiyonel: Doğrudan GitHub API ile <code class="text-xs text-indigo-300">index.html</code> Gönder
+          </p>
+          <p class="text-xs text-slate-400">
+            Fine-grained veya Classic PAT (<code class="text-slate-300">repo</code> / Contents: Read and write) kullanabilirsin. Token yalnızca bu tarayıcıda saklanır.
+          </p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Kullanıcı Adı / Owner</label>
+              <input id="gh-owner" type="text" placeholder="ör: kankim"
+                class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-500 outline-none text-sm text-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Repo Adı</label>
+              <input id="gh-repo" type="text" placeholder="ör: lonca-malzeme"
+                class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-500 outline-none text-sm text-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Branch</label>
+              <input id="gh-branch" type="text" value="main"
+                class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-500 outline-none text-sm text-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Dosya Yolu</label>
+              <input id="gh-path" type="text" value="index.html"
+                class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-500 outline-none text-sm text-white" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">GitHub Personal Access Token (PAT)</label>
+            <input id="gh-token" type="password" placeholder="ghp_... veya github_pat_..."
+              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-500 outline-none text-sm text-white" />
+          </div>
+
+          <div id="gh-status" class="hidden text-xs rounded-xl px-3.5 py-2.5 border"></div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+            <button type="button" id="btn-download-html"
+              class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold cursor-pointer">
+              <i data-lucide="download" class="w-4 h-4 text-sky-400"></i>
+              <span>index.html Olarak İndir</span>
+            </button>
+            <div class="flex items-center gap-2">
+              <button type="button" id="btn-save-gh-settings"
+                class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold cursor-pointer">
+                Ayarları Kaydet
+              </button>
+              <button type="submit" id="btn-push-github"
+                class="flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer">
+                <i data-lucide="send" class="w-4 h-4"></i>
+                <span>GitHub'a Gönder</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DATA_KEY = 'lonca_malzeme_data_v2';
+    const GH_KEY = 'lonca_malzeme_gh_config_v1';
+
+    const DEFAULT_ITEMS = [
+      { id: 'item-1', name: 'Kamera', category: 'Çekim Ekipmanı', qty: 0, note: '' },
+      { id: 'item-2', name: 'Powerbank', category: 'Güç / Şarj', qty: 0, note: '' },
+      { id: 'item-3', name: '32 GB SD Kart', category: 'Depolama', qty: 0, note: '' },
+      { id: 'item-4', name: '64 GB SD Kart', category: 'Depolama', qty: 0, note: '' },
+      { id: 'item-5', name: '128 GB SD Kart', category: 'Depolama', qty: 0, note: '' },
+      { id: 'item-6', name: 'Tripod', category: 'Aksesuar / Stand', qty: 0, note: '' }
+    ];
+
+    let appState = {
+      items: DEFAULT_ITEMS.map(d => ({ ...d })),
+      updatedAt: new Date().toISOString()
+    };
+
+    let searchTerm = '';
+    let selectedCategory = 'ALL';
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const styles = {
+        success: 'bg-slate-900 border-emerald-500/40 text-emerald-200',
+        error: 'bg-slate-900 border-rose-500/40 text-rose-200',
+        info: 'bg-slate-900 border-sky-500/40 text-sky-200'
+      };
+      const icon = type === 'success' ? 'check-circle-2' : type === 'error' ? 'alert-circle' : 'info';
+      el.className = `toast-anim pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-2xl text-sm font-medium ${styles[type] || styles.info}`;
+      el.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+      container.appendChild(el);
+      if (window.lucide) lucide.createIcons();
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-6px)';
+        el.style.transition = 'all 0.2s ease';
+        setTimeout(() => el.remove(), 220);
+      }, 2800);
+    }
+
+    function escapeAttr(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(DATA_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.items)) {
+          appState = {
+            items: parsed.items.map((it, idx) => ({
+              id: it.id || `item-${idx}-${Date.now()}`,
+              name: String(it.name ?? ''),
+              category: String(it.category ?? 'Genel'),
+              qty: Math.max(0, Number(it.qty) || 0),
+              note: String(it.note ?? '')
+            })),
+            updatedAt: parsed.updatedAt || new Date().toISOString()
+          };
+        }
+      } catch (err) {
+        console.error('Veri okuma hatası:', err);
+      }
+    }
+
+    function saveData(notify = false) {
+      appState.updatedAt = new Date().toISOString();
+      try {
+        localStorage.setItem(DATA_KEY, JSON.stringify(appState));
+      } catch (err) {
+        console.error('Veri kayıt hatası:', err);
+        showToast('Tarayıcı kaydı sırasında hata oluştu.', 'error');
+      }
+      updateSummaryOnly();
+      if (notify) showToast('Kaydedildi.', 'success');
+    }
+
+    function updateSummaryOnly() {
+      const items = appState.items;
+      const totalQty = items.reduce((s, i) => s + (Number(i.qty) || 0), 0);
+      const categories = [...new Set(items.map(i => (i.category || 'Genel').trim()).filter(Boolean))];
+
+      document.getElementById('stat-types').textContent = items.length;
+      document.getElementById('stat-total-qty').textContent = totalQty;
+      document.getElementById('stat-categories').textContent = categories.length;
+      document.getElementById('stat-category-list').textContent = categories.length ? categories.join(', ') : '-';
+
+      const d = new Date(appState.updatedAt);
+      document.getElementById('stat-updated-at').textContent = Number.isNaN(d.getTime())
+        ? '-'
+        : d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+      const select = document.getElementById('category-filter');
+      const prev = selectedCategory;
+      select.innerHTML = '<option value="ALL">Tüm Kategoriler</option>';
+      categories.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c;
+        opt.textContent = c;
+        select.appendChild(opt);
+      });
+      select.value = categories.includes(prev) ? prev : 'ALL';
+      selectedCategory = select.value;
+    }
+
+    function renderTable() {
+      updateSummaryOnly();
+
+      const tbody = document.getElementById('inventory-tbody');
+      const empty = document.getElementById('empty-state');
+      const q = searchTerm.trim().toLowerCase();
+
+      const filtered = appState.items.filter(item => {
+        const matchCat = selectedCategory === 'ALL' || (item.category || 'Genel').trim() === selectedCategory;
+        const matchSearch = !q ||
+          item.name.toLowerCase().includes(q) ||
+          item.category.toLowerCase().includes(q) ||
+          item.note.toLowerCase().includes(q);
+        return matchCat && matchSearch;
+      });
+
+      const visibleTotal = filtered.reduce((s, i) => s + (Number(i.qty) || 0), 0);
+      document.getElementById('table-footer-total').textContent = visibleTotal;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      tbody.innerHTML = filtered.map((item, idx) => `
+        <tr class="hover:bg-slate-800/35 transition-colors" data-id="${escapeAttr(item.id)}">
+          <td class="py-3 px-4 text-center text-xs font-semibold text-slate-500">${idx + 1}</td>
+          <td class="py-3 px-4">
+            <input type="text" data-field="name" value="${escapeAttr(item.name)}" placeholder="Malzeme adı"
+              class="w-full px-3 py-2 rounded-lg bg-slate-950/70 border border-slate-700/70 focus:border-sky-500 outline-none text-sm font-semibold text-white transition-colors" />
+          </td>
+          <td class="py-3 px-4">
+            <input type="text" data-field="category" list="category-suggestions" value="${escapeAttr(item.category)}" placeholder="Kategori"
+              class="w-full px-3 py-2 rounded-lg bg-slate-950/70 border border-slate-700/70 focus:border-sky-500 outline-none text-xs font-medium text-sky-200 transition-colors" />
+          </td>
+          <td class="py-3 px-4">
+            <div class="flex items-center justify-center gap-1.5">
+              <button type="button" data-action="dec" title="Azalt"
+                class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center justify-center cursor-pointer active:scale-95">
+                <i data-lucide="minus" class="w-3.5 h-3.5"></i>
+              </button>
+              <input type="number" min="0" data-field="qty" value="${Number(item.qty) || 0}"
+                class="w-16 text-center px-1.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 focus:border-emerald-500 outline-none text-sm font-bold text-emerald-300" />
+              <button type="button" data-action="inc" title="Artır"
+                class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center justify-center cursor-pointer active:scale-95">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </td>
+          <td class="py-3 px-4">
+            <input type="text" data-field="note" value="${escapeAttr(item.note)}" placeholder="Durum / not ekle..."
+              class="w-full px-3 py-2 rounded-lg bg-slate-950/70 border border-slate-700/70 focus:border-sky-500 outline-none text-sm text-slate-200 placeholder-slate-600 transition-colors" />
+          </td>
+          <td class="py-3 px-4 text-center">
+            <button type="button" data-action="delete" title="Sil"
+              class="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </td>
+        </tr>
+      `).join('');
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function downloadFile(content, filename, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportJSON() {
+      const payload = {
+        title: 'LONCA MALZEME',
+        exportedAt: new Date().toISOString(),
+        totalQty: appState.items.reduce((s, i) => s + (Number(i.qty) || 0), 0),
+        items: appState.items
+      };
+      downloadFile(JSON.stringify(payload, null, 2), 'lonca_malzeme.json', 'application/json;charset=utf-8');
+      showToast('JSON yedeği indirildi.', 'info');
+    }
+
+    function exportCSV() {
+      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const lines = [
+        ['Sıra No', 'Malzeme Adı', 'Kategori', 'Adet', 'Durum / Notlar'].map(esc).join(';')
+      ];
+      appState.items.forEach((it, i) => {
+        lines.push([i + 1, it.name, it.category, it.qty, it.note].map(esc).join(';'));
+      });
+      const total = appState.items.reduce((s, i) => s + (Number(i.qty) || 0), 0);
+      lines.push(['', 'TOPLAM MALZEME SAYISI', '', total, ''].map(esc).join(';'));
+      downloadFile('\uFEFF' + lines.join('\n'), 'lonca_malzeme.csv', 'text/csv;charset=utf-8');
+      showToast('CSV dosyası indirildi.', 'info');
+    }
+
+    function downloadCurrentHTML() {
+      const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      downloadFile(html, 'index.html', 'text/html;charset=utf-8');
+      showToast('index.html indirildi.', 'info');
+    }
+
+    // GitHub Ayarları
+    function loadGhConfig() {
+      try {
+        const raw = localStorage.getItem(GH_KEY);
+        if (!raw) return;
+        const cfg = JSON.parse(raw);
+        document.getElementById('gh-owner').value = cfg.owner || '';
+        document.getElementById('gh-repo').value = cfg.repo || '';
+        document.getElementById('gh-branch').value = cfg.branch || 'main';
+        document.getElementById('gh-path').value = cfg.path || 'index.html';
+        document.getElementById('gh-token').value = cfg.token || '';
+      } catch (_err) {}
+    }
+
+    function saveGhConfig() {
+      const cfg = {
+        owner: document.getElementById('gh-owner').value.trim(),
+        repo: document.getElementById('gh-repo').value.trim(),
+        branch: document.getElementById('gh-branch').value.trim() || 'main',
+        path: document.getElementById('gh-path').value.trim() || 'index.html',
+        token: document.getElementById('gh-token').value.trim()
+      };
+      localStorage.setItem(GH_KEY, JSON.stringify(cfg));
+      return cfg;
+    }
+
+    function setGhStatus(msg, isError = false) {
+      const el = document.getElementById('gh-status');
+      el.classList.remove('hidden');
+      el.className = `text-xs rounded-xl px-3.5 py-2.5 border ${
+        isError
+          ? 'bg-rose-500/10 border-rose-500/30 text-rose-200'
+          : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
+      }`;
+      el.textContent = msg;
+    }
+
+    function utf8ToBase64(str) {
+      const bytes = new TextEncoder().encode(str);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+
+    async function pushToGitHub(e) {
+      e.preventDefault();
+      const cfg = saveGhConfig();
+      if (!cfg.owner || !cfg.repo || !cfg.token) {
+        setGhStatus('Kullanıcı adı, repo adı ve PAT token zorunludur.', true);
+        return;
+      }
+
+      const btn = document.getElementById('btn-push-github');
+      btn.disabled = true;
+      setGhStatus('GitHub API ile bağlantı kuruluyor...', false);
+
+      try {
+        const apiUrl = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${cfg.path.replace(/^\/+/, '')}`;
+        const headers = {
+          'Authorization': `Bearer ${cfg.token}`,
+          'Accept': 'application/vnd.github+json',
+          'Content-Type': 'application/json'
+        };
+
+        let sha = undefined;
+        const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(cfg.branch)}`, { headers });
+        if (getRes.ok) {
+          const existing = await getRes.json();
+          sha = existing.sha;
+        }
+
+        const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const body = {
+          message: `Update ${cfg.path} - LONCA MALZEME panel`,
+          content: utf8ToBase64(htmlContent),
+          branch: cfg.branch
+        };
+        if (sha) body.sha = sha;
+
+        const putRes = await fetch(apiUrl, {
+          method: 'PUT',
+          headers,
+          body: JSON.stringify(body)
+        });
+
+        const data = await putRes.json();
+        if (!putRes.ok) {
+          throw new Error(data.message || `HTTP ${putRes.status}`);
+        }
+
+        setGhStatus(`Başarılı! ${cfg.path} güncellendi. Commit: ${data.commit?.sha?.slice(0, 7) || 'ok'}`, false);
+        showToast('GitHub repoya gönderildi!', 'success');
+      } catch (err) {
+        console.error('GitHub push hatası:', err);
+        setGhStatus(`Gönderim hatası: ${err.message}`, true);
+        showToast('GitHub gönderimi başarısız.', 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadData();
+      renderTable();
+      loadGhConfig();
+
+      // Tablo içi düzenleme (input)
+      const tbody = document.getElementById('inventory-tbody');
+      tbody.addEventListener('input', (e) => {
+        const input = e.target.closest('input[data-field]');
+        if (!input) return;
+        const tr = input.closest('tr');
+        const item = appState.items.find(i => i.id === tr?.dataset.id);
+        if (!item) return;
+
+        const field = input.dataset.field;
+        if (field === 'qty') {
+          const val = Math.max(0, parseInt(input.value, 10) || 0);
+          item.qty = val;
+          const visibleTotal = appState.items.reduce((s, i) => s + (Number(i.qty) || 0), 0);
+          document.getElementById('table-footer-total').textContent = visibleTotal;
+        } else {
+          item[field] = input.value;
+        }
+        saveData(false);
+      });
+
+      // Tablo içi butonlar (+ / - / sil)
+      tbody.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const tr = btn.closest('tr');
+        const item = appState.items.find(i => i.id === tr?.dataset.id);
+        if (!item) return;
+
+        const action = btn.dataset.action;
+        if (action === 'inc') {
+          item.qty = (Number(item.qty) || 0) + 1;
+          saveData(false);
+          renderTable();
+        } else if (action === 'dec') {
+          item.qty = Math.max(0, (Number(item.qty) || 0) - 1);
+          saveData(false);
+          renderTable();
+        } else if (action === 'delete') {
+          appState.items = appState.items.filter(i => i.id !== item.id);
+          saveData(false);
+          renderTable();
+          showToast('Malzeme silindi.', 'info');
+        }
+      });
+
+      // Arama & filtre
+      document.getElementById('search-input').addEventListener('input', (e) => {
+        searchTerm = e.target.value;
+        renderTable();
+      });
+      document.getElementById('category-filter').addEventListener('change', (e) => {
+        selectedCategory = e.target.value;
+        renderTable();
+      });
+
+      // Varsayılana sıfırla
+      document.getElementById('btn-reset-default').addEventListener('click', () => {
+        appState.items = DEFAULT_ITEMS.map(d => ({ ...d, id: `${d.id}-${Date.now()}` }));
+        saveData(false);
+        renderTable();
+        showToast('Varsayılan malzemelere sıfırlandı.', 'info');
+      });
+
+      // Yeni Malzeme Modalı
+      const addModal = document.getElementById('add-modal');
+      const openAdd = () => {
+        addModal.classList.remove('hidden');
+        addModal.classList.add('flex');
+        document.getElementById('new-name').focus();
+      };
+      const closeAdd = () => {
+        addModal.classList.add('hidden');
+        addModal.classList.remove('flex');
+        document.getElementById('add-item-form').reset();
+      };
+      document.getElementById('btn-add-item').addEventListener('click', openAdd);
+      document.getElementById('close-add-modal').addEventListener('click', closeAdd);
+      document.getElementById('cancel-add-modal').addEventListener('click', closeAdd);
+
+      document.getElementById('add-item-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('new-name').value.trim();
+        if (!name) return;
+        const category = document.getElementById('new-category').value.trim() || 'Genel';
+        const qty = Math.max(0, parseInt(document.getElementById('new-qty').value, 10) || 0);
+        const note = document.getElementById('new-note').value.trim();
+
+        appState.items.push({
+          id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          name,
+          category,
+          qty,
+          note
+        });
+        saveData(false);
+        renderTable();
+        closeAdd();
+        showToast(`"${name}" eklendi.`, 'success');
+      });
+
+      // JSON / CSV Dışa Aktarma
+      document.getElementById('btn-export-json').addEventListener('click', exportJSON);
+      document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
+
+      // GitHub Modalı
+      const ghModal = document.getElementById('github-modal');
+      document.getElementById('btn-open-github').addEventListener('click', () => {
+        ghModal.classList.remove('hidden');
+        ghModal.classList.add('flex');
+        if (window.lucide) lucide.createIcons();
+      });
+      document.getElementById('close-github-modal').addEventListener('click', () => {
+        ghModal.classList.add('hidden');
+        ghModal.classList.remove('flex');
+      });
+      document.getElementById('btn-download-html').addEventListener('click', downloadCurrentHTML);
+      document.getElementById('btn-save-gh-settings').addEventListener('click', () => {
+        saveGhConfig();
+        setGhStatus('GitHub ayarları tarayıcıya kaydedildi.', false);
+      });
+      document.getElementById('github-api-form').addEventListener('submit', pushToGitHub);
+    });
+  </script>
+</body>
+</html>
